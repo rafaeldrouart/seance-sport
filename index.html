@@ -408,7 +408,7 @@ const MAIN_PAT = {pecs:'hpush',dos:'hpull',hautdos:'hpull',epaules:'vpush',trice
 const KEY = 'seance-du-jour.v2';
 function defaultState(){
   return {
-    profile:{name:'',goal:'hyper',level:2,freq:4,duration:60,injuries:[],priorities:[],excluded:[],favorites:[],isDefault:true,bar:20,sound:true},
+    profile:{name:'',goal:'hyper',level:2,freq:4,duration:60,injuries:[],priorities:[],excluded:[],favorites:[],isDefault:true,bar:20,sound:true,targetWeight:null},
     gyms:[{id:'stc-kf',name:'STC Kunskapsfabriken',city:'Jönköping',eq:[...STC_KF]}],
     activeGym:'stc-kf', history:[], plan:null, tab:'today',
     bodyweight:[], custom:[], deleted:[], synced:{}, stateAt:0, v1Dismissed:false
@@ -451,7 +451,7 @@ function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
 const gym = ()=>S.gyms.find(g=>g.id===S.activeGym)||S.gyms[0];
 const tName = t=>TEMPLATES[t]?TEMPLATES[t].n:'Séance';
 const exName = id=>EXBY[id]?EXBY[id].n:'Exercice supprimé';
-function toast(msg){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=msg;$('#toast-slot').replaceChildren(t);setTimeout(()=>t.remove(),2600)}
+function toast(msg,ms=2600){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=msg;$('#toast-slot').replaceChildren(t);setTimeout(()=>t.remove(),ms)}
 const isTyping = ()=>{const a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)};
 const byDate = (a,b)=>tms(a.date)-tms(b.date);
 const e1 = (w,r)=>(w>0&&r>0&&r<=20)?(r===1?w:w*(1+r/30)):0;   // 1RM estimé (Epley)
@@ -723,17 +723,19 @@ function ramp(w,min){
 /* =========================================================
    Graphiques (SVG, couleurs du thème)
    ========================================================= */
-function lineChart(pts,unit){
+function lineChart(pts,unit,goal){
   if(pts.length<2) return `<p class="muted small" style="margin:0">${pts.length?`Une seule mesure pour l'instant : ${fmtKg(pts[0].v)} ${unit}. La courbe apparaît à la suivante.`:'Pas encore de mesure.'}</p>`;
   const W=320,H=150,pl=36,pr=40,pt=14,pb=22;
   const vs=pts.map(p=>p.v); const lo=Math.min(...vs),hi=Math.max(...vs);
-  let mn=lo,mx=hi; if(mn===mx){mn-=1;mx+=1} const pad=(mx-mn)*0.15; mn-=pad; mx+=pad;
-  const x=i=>pl+(W-pl-pr)*i/(pts.length-1), y=v=>pt+(H-pt-pb)*(1-(v-mn)/(mx-mn));
+  let mn=goal?Math.min(lo,goal):lo,mx=goal?Math.max(hi,goal):hi; if(mn===mx){mn-=1;mx+=1} const pad=(mx-mn)*0.15; mn-=pad; mx+=pad;
+  const n1=pts.length-1, byT=pts.every(p=>typeof p.t==='number')&&pts[n1].t>pts[0].t;   // abscisse proportionnelle au temps quand les dates sont fournies
+  const x=i=>pl+(W-pl-pr)*(byT?(pts[i].t-pts[0].t)/(pts[n1].t-pts[0].t):i/n1), y=v=>pt+(H-pt-pb)*(1-(v-mn)/(mx-mn));
   const d=pts.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
   const ticks=lo===hi?[lo]:[lo,hi];
   const last=pts.length-1;
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution de ${fmtKg(pts[0].v)} à ${fmtKg(pts[last].v)} ${esc(unit)}">
     ${ticks.map(t=>`<line class="ch-grid" x1="${pl}" x2="${W-pr}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}"/><text class="ch-txt" x="${pl-6}" y="${(y(t)+3).toFixed(1)}" text-anchor="end">${fmtKg(Math.round(t*10)/10)}</text>`).join('')}
+    ${goal?`<line class="ch-goal" x1="${pl}" x2="${W-pr}" y1="${y(goal).toFixed(1)}" y2="${y(goal).toFixed(1)}"/><text class="ch-txt" x="${pl-6}" y="${(y(goal)+3).toFixed(1)}" text-anchor="end">${fmtKg(goal)}</text>`:''}
     <path class="ch-area" d="${d} L${x(last).toFixed(1)} ${H-pb} L${pl} ${H-pb} Z"/>
     <path class="ch-line" d="${d}"/>
     ${pts.length<=24?pts.slice(0,-1).map((p,i)=>`<circle class="ch-dot" cx="${x(i).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="2.6"/>`).join(''):''}
@@ -777,12 +779,13 @@ function cleanGym(g){
   if(!g||typeof g!=='object'||typeof g.name!=='string') return null;
   return {id:typeof g.id==='string'&&ID_OK.test(g.id)?g.id:'g'+hashStr(g.name),name:g.name.slice(0,80),city:String(g.city||'').slice(0,80),eq:Array.isArray(g.eq)?g.eq.filter(k=>EQ_NAME[k]):[]};
 }
+const okTW = v=>{const n=num(v);return n&&n>=30&&n<=250?Math.round(n*10)/10:null};
 function cleanProfile(p){
   const d=defaultState().profile, o=Object.assign({},d,p&&typeof p==='object'?p:{});
   const arr=(a,ok)=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&(!ok||ok(x))):[];
   return {name:String(o.name||'').slice(0,60),goal:GOALS[o.goal]?o.goal:d.goal,level:LEVELS[o.level]?+o.level:d.level,freq:clamp(+o.freq||d.freq,2,6),
     duration:[30,45,60,75,90].includes(+o.duration)?+o.duration:d.duration,injuries:arr(o.injuries,x=>INJURIES[x]),priorities:arr(o.priorities,x=>MUSCLES[x]),
-    excluded:arr(o.excluded),favorites:arr(o.favorites),isDefault:!!o.isDefault,bar:[15,20].includes(+o.bar)?+o.bar:20,sound:o.sound!==false};
+    excluded:arr(o.excluded),favorites:arr(o.favorites),isDefault:!!o.isDefault,bar:[15,20].includes(+o.bar)?+o.bar:20,sound:o.sound!==false,targetWeight:okTW(o.targetWeight)};
 }
 function importBackup(txt,mode,withSettings){
   let o; try{ o=JSON.parse(String(txt).trim()) }catch(e){ return {err:'Ce texte n\'est pas une sauvegarde complète. Copie-la de nouveau depuis la v1 (Profil, « Copier ma sauvegarde ») et colle-la en entier.'} }
@@ -812,10 +815,15 @@ function importBackup(txt,mode,withSettings){
   }
   if(!S.gyms.some(g=>g.id===S.activeGym)) S.activeGym=S.gyms[0].id;
   if(o.profile&&(mode==='replace'||fresh||S.profile.isDefault)) S.profile=cleanProfile(o.profile);
-  if(Array.isArray(o.bodyweight)){
-    const inc=o.bodyweight.filter(b=>b&&/^\d{4}-\d{2}-\d{2}$/.test(b.d)&&num(b.kg)).map(b=>({d:b.d,kg:num(b.kg)})).slice(-2000);
-    if(mode==='replace') S.bodyweight=inc; else for(const b of inc) if(!S.bodyweight.some(x=>x.d===b.d)) S.bodyweight.push(b);
+  let bwAdded=0;
+  { const src=[...(Array.isArray(o.bodyweight)?o.bodyweight:[]),...(Array.isArray(o.weights)?o.weights:[])];   // « weights » : nom utilisé par l'app d'origine
+    const seen=new Set(), inc=[];
+    for(const b of src){ if(!b||!/^\d{4}-\d{2}-\d{2}$/.test(b.d)||!num(b.kg)||seen.has(b.d)) continue; seen.add(b.d); inc.push({d:b.d,kg:Math.round(num(b.kg)*10)/10}) }
+    if(mode==='replace'){ if(inc.length){ S.bodyweight=inc.slice(-2000); bwAdded=inc.length } }
+    else for(const b of inc) if(!S.bodyweight.some(x=>x.d===b.d)){ S.bodyweight.push(b); bwAdded++ }
+    S.bodyweight.sort((a,b)=>a.d<b.d?-1:1);
   }
+  { const tw=okTW(o.profile&&o.profile.targetWeight); if(tw&&!S.profile.targetWeight) S.profile.targetWeight=tw }
   if(Array.isArray(o.custom)){
     for(const c of o.custom){ if(!c||typeof c.id!=='string'||!ID_OK.test(c.id)||typeof c.n!=='string'||S.custom.some(x=>x.id===c.id)) continue;
       S.custom.push({id:c.id,n:c.n.slice(0,60),prim:(c.prim||[]).filter(m=>MUSCLES[m]),sec:[],eq:Array.isArray(c.eq)?c.eq.map(g=>(Array.isArray(g)?g:[]).filter(k=>EQ_NAME[k])).filter(g=>g.length):[],
@@ -825,9 +833,9 @@ function importBackup(txt,mode,withSettings){
   touch(); if(!planHasProgress()) S.plan=null;
   saveSync();
   const tot=S.history.length, st=S.history.reduce((a,s)=>{const x=sessionStats(s);a.sets+=x.sets;a.vol+=x.vol;return a},{sets:0,vol:0});
-  return {added,already,skipped,tot,sets:st.sets,vol:st.vol,first:tot?S.history[0].date:null,last:tot?S.history[tot-1].date:null,mode};
+  return {added,already,skipped,tot,bw:bwAdded,tw:S.profile.targetWeight,sets:st.sets,vol:st.vol,first:tot?S.history[0].date:null,last:tot?S.history[tot-1].date:null,mode};
 }
-function exportData(){ return JSON.stringify({v:2,exportedAt:new Date().toISOString(),profile:S.profile,gyms:S.gyms,activeGym:S.activeGym,history:S.history,bodyweight:S.bodyweight,custom:S.custom}) }
+function exportData(){ return JSON.stringify({v:2,exportedAt:new Date().toISOString(),profile:S.profile,gyms:S.gyms,activeGym:S.activeGym,history:S.history,bodyweight:S.bodyweight,weights:S.bodyweight,custom:S.custom}) }
 
 /* =========================================================
    Synchronisation avec le compte (facultative : l'app marche sans)
@@ -969,6 +977,7 @@ function barColor(v){return v>=0.8?'var(--good)':v>=0.5?'var(--warn)':'var(--bad
 function importReportHTML(r){
   return r.err?`<div class="note warn" style="margin:0">${esc(r.err)}</div>`:`<div class="note good" style="margin:0"><b>${r.added} séance${r.added>1?'s':''} ${r.mode==='replace'?'restaurée':'ajoutée'}${r.added>1?'s':''}.</b>${r.already?` ${r.already} déjà présente${r.already>1?'s':''}, non dupliquée${r.already>1?'s':''}.`:''}${r.skipped?` ${r.skipped} ignorée${r.skipped>1?'s':''} car supprimée${r.skipped>1?'s':''} ici.`:''}
     <br>Tu as maintenant <b class="num">${r.tot}</b> séance${r.tot>1?'s':''}${r.first?`, du ${esc(fmtDate(r.first,{day:'numeric',month:'short',year:'numeric'}))} au ${esc(fmtDate(r.last,{day:'numeric',month:'short',year:'numeric'}))}`:''}, <span class="num">${r.sets}</span> séries, <span class="num">${r.vol.toLocaleString('fr-FR')}</span> kg soulevés.
+    ${r.bw?`<br>${r.bw} pesée${r.bw>1?'s':''} reprise${r.bw>1?'s':''}${r.tw?`, objectif ${fmtKg(r.tw)} kg`:''}.`:''}
     <br>${r.ws?'Profil et salles repris de la sauvegarde.':'Profil et salles de cette app conservés.'}
     <br>Pour vérifier : compare ce total avec « séances au total » dans l'app d'origine.</div>`;
 }
@@ -1172,6 +1181,18 @@ function viewProgress(){
   const ms=muscleSets7(); const mmax=Math.max(12,...Object.values(ms));
   const recs=tracked.map(id=>{const ser=exSeries(id);const b=ser.reduce((a,x)=>x.e>(a?a.e:0)?x:a,null);return b?{id,b}:null}).filter(Boolean).sort((a,b)=>b.b.e-a.b.e).slice(0,8);
   const bw=S.bodyweight.slice().sort((a,b)=>a.d<b.d?-1:1);
+  const tw=S.profile.targetWeight; let bwStats='';
+  if(bw.length){
+    const L=bw[bw.length-1], F=bw[0], diff=Math.round((L.kg-F.kg)*10)/10;
+    let pace='';
+    if(bw.length>1){ const ref=[...bw].reverse().find(b=>tms(L.d)-tms(b.d)>=14*864e5)||bw[bw.length-2]; const days=(tms(L.d)-tms(ref.d))/864e5;
+      if(days>0){ const r=Math.round((L.kg-ref.kg)/days*7*10)/10; pace=`Rythme récent : ${r>0?'+':''}${fmtKg(r)} kg par semaine, mesuré depuis le ${fmtDate(ref.d,{day:'numeric',month:'long'})}.` } }
+    bwStats=`<div class="stats">
+      <div class="stat"><b>${fmtKg(L.kg)}</b><span>kg le ${esc(fmtDate(L.d))}</span></div>
+      <div class="stat"><b>${bw.length>1?(diff>0?'+':'')+fmtKg(diff):'—'}</b><span>${bw.length>1?'kg depuis le '+esc(fmtDate(F.d)):'une seule pesée'}</span></div>
+      <div class="stat"><b>${tw?fmtKg(Math.round(Math.abs(L.kg-tw)*10)/10):'—'}</b><span>${tw?(Math.abs(L.kg-tw)<0.05?'objectif atteint':'kg avant '+fmtKg(tw)+' kg'):'pas d\'objectif'}</span></div>
+    </div>${pace?`<p class="small muted num" style="margin:0">${esc(pace)}</p>`:''}`;
+  }
   const list=[...S.history].reverse().slice(0,60);
   return `<h1 class="page-title">Progrès</h1>
   <div class="card">
@@ -1197,8 +1218,12 @@ function viewProgress(){
   ${recs.length?`<div class="card"><h2>Records</h2><div class="lib">${recs.map(r=>`<div class="lib-row row between"><span>${esc(exName(r.id))}</span><span class="num"><b>${fmtKg(r.b.best.w)} kg × ${r.b.best.r}</b> <span class="muted small">${esc(fmtDate(r.b.date))}</span></span></div>`).join('')}</div></div>`:''}
   <div class="card">
     <h2>Poids de corps</h2>
+    ${bwStats}
     <form id="addbw" class="row"><input class="txt" id="bw-in" inputmode="decimal" placeholder="kg aujourd'hui" style="flex:1;min-width:120px" aria-label="Poids du jour en kg"><button class="btn small" type="submit">Noter</button></form>
-    ${bw.length?lineChart(bw.map(b=>({l:fmtDate(b.d),v:b.kg})),'kg'):'<p class="muted small" style="margin:0">Facultatif. Une pesée par semaine suffit pour voir la tendance.</p>'}
+    ${bw.length?lineChart(bw.map(b=>({l:fmtDate(b.d),v:b.kg,t:tms(b.d)})),'kg',tw):'<p class="muted small" style="margin:0">Facultatif. Une pesée par semaine suffit pour voir la tendance.</p>'}
+    ${tw&&bw.length>1?'<p class="small muted" style="margin:0">Le trait pointillé marque ton objectif.</p>':''}
+    <details class="cue" id="d-tw"><summary>${tw?`Objectif : ${fmtKg(tw)} kg (modifier)`:'Définir un poids objectif'}</summary>
+      <form id="settw" class="row" style="margin-top:8px"><input class="txt" id="tw-in" inputmode="decimal" value="${tw?fmtKg(tw):''}" placeholder="kg visés, vide pour retirer" style="flex:1;min-width:120px" aria-label="Poids objectif en kg"><button class="btn small" type="submit">Enregistrer</button></form></details>
     ${bw.length?`<button class="link-btn" data-act="rmbw" style="justify-self:start">Supprimer la dernière pesée (${fmtKg(bw[bw.length-1].kg)} kg, ${esc(fmtDate(bw[bw.length-1].d))})</button>`:''}
   </div>
   <div class="card">
@@ -1362,7 +1387,8 @@ function completeSet(i,j,auto){
   s.done=auto?true:!s.done;
   if(s.done){
     if(!S.plan.started) S.plan.started=Date.now();
-    if(it.scheme.kind!=='x'&&!s.r) s.r=String(it.scheme.r[0]);
+    if(it.scheme.kind!=='x'&&!s.r){ s.r=String(it.scheme.r[0]);
+      if(!auto&&!U.fillWarned){ U.fillWarned=true; setTimeout(()=>toast(`Reps non saisies : j'ai noté ${s.r}, le bas de la fourchette. Tape tes vraies reps pour que les charges montent.`,5200),50) } }
     for(let k=j+1;k<it.sets.length;k++) if(!it.sets[k].done&&s.w) it.sets[k].w=s.w;
     restTimer(it.sets.every(x=>x.done)?90:(it.scheme.rest||60));
   }
@@ -1494,6 +1520,10 @@ document.addEventListener('submit',e=>{
   if(f.id==='addbw'){
     const kg=num($('#bw-in').value); if(!kg||kg<25||kg>300){toast('Entre un poids en kg, par exemple 72,5');return}
     const dkey=todayKey(); S.bodyweight=S.bodyweight.filter(b=>b.d!==dkey); S.bodyweight.push({d:dkey,kg:Math.round(kg*10)/10});touch();saveSync();render();toast('Pesée notée');return}
+  if(f.id==='settw'){
+    const raw=$('#tw-in').value.trim(); const v=okTW(raw);
+    if(raw&&!v){toast('Entre un poids en kg, par exemple 80');return}
+    S.profile.targetWeight=raw?v:null;touch();saveSync();render();toast(raw?'Objectif enregistré':'Objectif retiré');return}
   if(f.id==='addcustom'){
     const n=$('#cx-name').value.trim(); if(!n) return;
     const m=$('#cx-muscle').value, k=$('#cx-kind').value, main=$('#cx-main').checked, eq=$('#cx-eq').value;
