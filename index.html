@@ -966,6 +966,12 @@ const ICON_STAR=on=>`<svg viewBox="0 0 24 24" fill="${on?'currentColor':'none'}"
 const CHEV='<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
 function barColor(v){return v>=0.8?'var(--good)':v>=0.5?'var(--warn)':'var(--bad)'}
 
+function importReportHTML(r){
+  return r.err?`<div class="note warn" style="margin:0">${esc(r.err)}</div>`:`<div class="note good" style="margin:0"><b>${r.added} séance${r.added>1?'s':''} ${r.mode==='replace'?'restaurée':'ajoutée'}${r.added>1?'s':''}.</b>${r.already?` ${r.already} déjà présente${r.already>1?'s':''}, non dupliquée${r.already>1?'s':''}.`:''}${r.skipped?` ${r.skipped} ignorée${r.skipped>1?'s':''} car supprimée${r.skipped>1?'s':''} ici.`:''}
+    <br>Tu as maintenant <b class="num">${r.tot}</b> séance${r.tot>1?'s':''}${r.first?`, du ${esc(fmtDate(r.first,{day:'numeric',month:'short',year:'numeric'}))} au ${esc(fmtDate(r.last,{day:'numeric',month:'short',year:'numeric'}))}`:''}, <span class="num">${r.sets}</span> séries, <span class="num">${r.vol.toLocaleString('fr-FR')}</span> kg soulevés.
+    <br>${r.ws?'Profil et salles repris de la sauvegarde.':'Profil et salles de cette app conservés.'}
+    <br>Pour vérifier : compare ce total avec « séances au total » dans l'app d'origine.</div>`;
+}
 function importBox(){
   const r=U.importReport;
   return `<ol class="steps">
@@ -980,10 +986,7 @@ function importBox(){
     <button class="btn small" data-act="import-merge">Ajouter à mes données</button>
     ${S.history.length?(U.confirm==='replace'?`<button class="btn danger small" data-act="import-replace">Oui, remplacer tout par cette sauvegarde</button><button class="btn ghost small" data-act="cancel">Annuler</button>`:`<button class="btn ghost small" data-act="ask-replace">Remplacer mes données</button>`):''}
   </div>
-  ${r?(r.err?`<div class="note warn" style="margin:0">${esc(r.err)}</div>`:`<div class="note good" style="margin:0"><b>${r.added} séance${r.added>1?'s':''} ${r.mode==='replace'?'restaurée':'ajoutée'}${r.added>1?'s':''}.</b>${r.already?` ${r.already} déjà présente${r.already>1?'s':''}, non dupliquée${r.already>1?'s':''}.`:''}${r.skipped?` ${r.skipped} ignorée${r.skipped>1?'s':''} car supprimée${r.skipped>1?'s':''} ici.`:''}
-    <br>Tu as maintenant <b class="num">${r.tot}</b> séance${r.tot>1?'s':''}${r.first?`, du ${esc(fmtDate(r.first,{day:'numeric',month:'short',year:'numeric'}))} au ${esc(fmtDate(r.last,{day:'numeric',month:'short',year:'numeric'}))}`:''}, <span class="num">${r.sets}</span> séries, <span class="num">${r.vol.toLocaleString('fr-FR')}</span> kg soulevés.
-    <br>${r.ws?'Profil et salles repris de la sauvegarde.':'Profil et salles de cette app conservés.'}
-    <br>Pour vérifier : compare ce total avec « séances au total » dans l'app d'origine.</div>`):''}`;
+  ${r?importReportHTML(r):''}`;
 }
 
 function viewToday(){
@@ -994,7 +997,8 @@ function viewToday(){
   const wk=sessionsThisWeek();
   const avg=Object.entries(rd).filter(([m])=>m!=='cardio').reduce((a,[,v])=>a+v,0)/12;
   let notes='';
-  if(!S.history.length&&!S.v1Dismissed) notes+=`<div class="card"><h2>Récupère tes séances</h2>${importBox()}<button class="link-btn" data-act="dismiss-v1" style="justify-self:start">Je pars de zéro, masquer ce bloc</button></div>`;
+  if(!S.history.length&&!S.v1Dismissed) notes+=`<details class="panel" id="d-v1"><summary>Récupérer mes séances ${CHEV}</summary><div class="inner">${importBox()}<button class="link-btn" data-act="dismiss-v1" style="justify-self:start">Ne plus afficher cette ligne</button></div></details>`;
+  else if(U.importReport&&!U.importReport.err) notes+=importReportHTML(U.importReport).replace('</div>',`<br><button class="link-btn" data-act="ack-import">OK, masquer</button></div>`);
   if(P.date!==todayKey()) notes+=`<div class="note warn">Séance commencée le ${esc(fmtDate(P.started||Date.now(),{weekday:'long',day:'numeric',month:'long'}))} et pas encore enregistrée. Termine-la pour la ranger dans l'historique.</div>`;
   if(p.isDefault) notes+=`<div class="note">Profil par défaut (prise de muscle, intermédiaire, 4 séances/semaine). <button class="link-btn" data-go="profile">Règle ton profil</button> pour que les séances collent à tes besoins.</div>`;
   if(wk>=p.freq) notes+=`<div class="note warn">Tu as déjà fait ${wk} séance${wk>1?'s':''} sur ${p.freq} prévues cette semaine. Une séance légère ou du repos est une bonne option aujourd'hui.</div>`;
@@ -1432,6 +1436,7 @@ document.addEventListener('click',e=>{
     case 'picker': U.picker=!U.picker; render(); if(U.picker){const q=$('#pick-q'); if(q) q.focus()} return;
     case 'cancel': U.confirm=null; render(); return;
     case 'dismiss-v1': S.v1Dismissed=true; save(); render(); return;
+    case 'ack-import': U.importReport=null; render(); return;
     case 'ask-replace': { const kt=$('#backup')?$('#backup').value:'', kc=$('#imp-settings')?$('#imp-settings').checked:true; U.confirm='replace'; render(); if($('#backup')) $('#backup').value=kt; if($('#imp-settings')) $('#imp-settings').checked=kc; return; }
     case 'import-merge': case 'import-replace': {
       const txt=$('#backup')?$('#backup').value:'';
