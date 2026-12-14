@@ -269,7 +269,8 @@ const EQUIP = [
   {cat:'Poids libres', items:[['barbell','Barre olympique + disques'],['ezbar','Barre EZ'],['dumbbells','Haltères'],['kettlebell','Kettlebells'],['bench','Banc réglable'],['rack','Rack / cage à squat'],['medball','Médecine-ball / slam ball']]},
   {cat:'Machines', items:[['smith','Smith machine'],['cable','Poulies / vis-à-vis'],['latpulldown','Tirage vertical'],['seatedrow','Tirage horizontal'],['chestpress','Chest press'],['shoulderpress','Shoulder press'],['pecdeck','Pec deck / butterfly'],['legpress','Presse à cuisses'],['legext','Leg extension'],['legcurl','Leg curl'],['abductor','Abducteurs'],['calfmachine','Machine à mollets'],['backext','Banc à lombaires 45°']]},
   {cat:'Fonctionnel', items:[['pullupbar','Barre de traction (chins)'],['dipbar','Barres à dips'],['monkeybars','Armgång / monkey bars'],['battlerope','Battle rope / snakerope'],['box','Plyo box'],['bands','Élastiques'],['abwheel','Roulette abdos'],['trx','Sangles TRX']]},
-  {cat:'Cardio', items:[['treadmill','Tapis de course'],['bike','Vélo'],['rower','Rameur'],['skierg','SkiErg'],['crosstrainer','Elliptique'],['stairs','Stepper / escalier']]}
+  {cat:'Cardio', items:[['treadmill','Tapis de course'],['bike','Vélo'],['rower','Rameur'],['skierg','SkiErg'],['crosstrainer','Elliptique'],['stairs','Stepper / escalier']]},
+  {cat:'Maison et vacances', items:[['home','Poids du corps chez moi (sol, chaise, marche)'],['backpack','Sac à dos lesté (livres, bouteilles)'],['table','Table solide, pour le rowing inversé']]}
 ];
 const EQ_NAME = Object.fromEntries(EQUIP.flatMap(c=>c.items));
 const STC_KF = ['barbell','ezbar','dumbbells','kettlebell','bench','rack','medball','smith','cable','latpulldown','seatedrow','chestpress','shoulderpress','pecdeck','legpress','legext','legcurl','abductor','backext','pullupbar','dipbar','monkeybars','battlerope','box','bands','treadmill','bike','rower','crosstrainer'];
@@ -365,17 +366,47 @@ const EX_RAW = [
  ['incline_curl','Curl incliné haltères','biceps','','dumbbells+bench','iso_bi',1,'i','','Banc à 60°, bras qui pendent derrière le buste, coudes fixes.'],
  ['kickback_tri','Kickback triceps haltère','triceps','','dumbbells','iso_tri',1,'i','','Buste penché, coude haut et fixe, tends le bras vers l\'arrière.'],
  ['front_squat','Squat avant barre','quads','fessiers tronc','barbell+rack','squat',3,'c','genou poignet','Barre sur les deltoïdes, coudes hauts, buste le plus vertical possible.'],
- ['bw_squat','Squat au poids du corps','quads fessiers','','','squat',1,'b','','Bras devant toi, descends lentement, remonte sans verrouiller sèchement les genoux.'],
+ ['bw_squat','Squat au poids du corps','quads fessiers','','home','squat',1,'b','','Bras devant toi, descends lentement, remonte sans verrouiller sèchement les genoux.'],
  ['reverse_lunge','Fentes arrière haltères','quads fessiers','ischios','dumbbells|kettlebell','lunge',1,'c','','Recule d\'un grand pas, le genou avant reste au-dessus du pied. Plus doux pour les genoux que la fente avant.'],
  ['sumo_dl','Soulevé de terre sumo','fessiers ischios','quads lombaires','barbell','hinge',3,'c','dos','Pieds larges, pointes ouvertes, mains à l\'intérieur des genoux, buste plus droit.'],
  ['sl_rdl','Soulevé de terre une jambe haltère','ischios fessiers','tronc','dumbbells|kettlebell','hinge',2,'c','','Jambe libre vers l\'arrière, hanches parallèles au sol, dos plat.'],
  ['hip_thrust_smith','Hip thrust à la Smith','fessiers','ischios','smith+bench','hinge',1,'c','','Même mouvement qu\'à la barre libre, la trajectoire guidée facilite l\'installation.'],
- ['glute_bridge','Pont fessier au sol','fessiers','ischios','','hinge',1,'b','','Talons près des fessiers, monte le bassin, serre 2 s en haut. Une jambe si c\'est trop facile.'],
+ ['glute_bridge','Pont fessier au sol','fessiers','ischios','home','hinge',1,'b','','Talons près des fessiers, monte le bassin, serre 2 s en haut. Une jambe si c\'est trop facile.'],
  ['leg_raise','Relevés de jambes au sol','tronc','','','core',1,'b','dos','Bas du dos plaqué, descends les jambes tant qu\'il ne décolle pas.'],
  ['hollow','Hollow hold','tronc','','','core',2,'t','','Dos rond plaqué au sol, bras et jambes tendus à quelques centimètres du sol.'],
  ['mountain','Mountain climbers','cardio tronc','epaules','','cond',1,'x','poignet','Position de planche, genoux vers la poitrine en alternance, hanches basses.'],
  ['cross_int','Elliptique en intervalles','cardio','quads','crosstrainer','cond',1,'x','','Résistance haute sur l\'effort, pousse et tire avec les bras.'],
- ['stairs_int','Stepper en intervalles','cardio','quads fessiers','stairs','cond',1,'x','genou','Ne t\'appuie pas sur les rampes, pose le pied entier sur la marche.']
+ ['stairs_int','Stepper en intervalles','cardio','quads fessiers','stairs','cond',1,'x','genou','Ne t\'appuie pas sur les rampes, pose le pied entier sur la marche.'],
+ /* --- maison et vacances : proposés seulement dans une salle où « Poids du corps chez moi » est coché --- */
+ ['bw_lunge','Fentes au poids du corps','quads fessiers','ischios','home','lunge',1,'b','genou','Grand pas en avant, genou arrière près du sol, buste droit. Compte les reps par jambe.'],
+ ['bw_reverse_lunge','Fentes arrière au poids du corps','quads fessiers','ischios','home','lunge',1,'b','','Recule d\'un grand pas, le genou avant reste au-dessus du pied. Compte les reps par jambe.'],
+ ['bw_bss','Fente bulgare sur chaise','quads fessiers','ischios','home','lunge',2,'b','genou','Pied arrière posé sur une chaise ou un canapé, descends lentement. Compte les reps par jambe.'],
+ ['jump_squat','Squat sauté','quads fessiers','mollets cardio','home','squat',2,'b','genou','Descends en squat, saute, amortis la réception en repliant les jambes.'],
+ ['wall_sit','Chaise contre un mur','quads','fessiers','home','iso_quad',1,'t','genou','Dos plaqué au mur, cuisses parallèles au sol, genoux à 90°.'],
+ ['sl_glute_bridge','Pont fessier une jambe','fessiers','ischios','home','iso_fess',1,'b','','Une jambe tendue en l\'air, pousse dans le talon de l\'autre, serre 2 s en haut. Compte par jambe.'],
+ ['slider_curl','Leg curl glissé à la serviette','ischios','fessiers','home','iso_isch',2,'b','','Talons sur une serviette, sur un sol lisse. Bassin levé, ramène les talons vers les fessiers puis retends lentement.'],
+ ['superman','Superman','lombaires','fessiers hautdos','home','iso_isch',1,'b','','À plat ventre, décolle bras et jambes 2 s, regard vers le sol.'],
+ ['bw_calf','Mollets sur une marche','mollets','','home','iso_mol',1,'b','','Une jambe à la fois, talon dans le vide, amplitude complète, pause 1 s en bas.'],
+ ['decline_pushup','Pompes pieds surélevés','pecs','epaules triceps tronc','home','hpush',2,'b','poignet epaule','Pieds sur une chaise, corps gainé. Plus la chaise est haute, plus c\'est dur.'],
+ ['wide_pushup','Pompes prise large','pecs','epaules','home','iso_pecs',1,'b','poignet epaule','Mains plus larges que les épaules, descente en 3 s.'],
+ ['diamond_pushup','Pompes diamant','triceps','pecs','home','iso_tri',2,'b','poignet coude','Mains rapprochées sous la poitrine, coudes le long du corps.'],
+ ['chair_dip','Dips sur chaise','triceps','pecs','home','iso_tri',1,'b','epaule','Mains sur le bord d\'une chaise calée contre un mur, descends jusqu\'à 90° au coude.'],
+ ['ytw','Y-T-W au sol','hautdos','epaules','home','iso_rear',1,'b','','À plat ventre, lève les bras en Y, puis en T, puis en W. Une rep = les trois positions.'],
+ ['table_row','Rowing inversé sous une table','dos','hautdos biceps','home+table','hpull',2,'b','','Allongé sous une table lourde et stable, mains au bord, corps gainé, tire la poitrine vers le plateau. Teste d\'abord que la table ne bascule pas.'],
+ ['backpack_row','Rowing buste penché au sac à dos','dos','hautdos biceps','backpack','hpull',1,'c','dos','Buste à 45°, dos plat, tire le sac vers le nombril. Ajoute des livres pour charger.'],
+ ['backpack_squat','Squat avec sac à dos lesté','quads fessiers','tronc','backpack','squat',1,'c','genou','Sac serré contre la poitrine, descends lentement, buste droit.'],
+ ['backpack_rdl','Soulevé de terre roumain au sac à dos','ischios fessiers','lombaires','backpack','hinge',1,'c','dos','Sac tenu à deux mains, hanches en arrière, dos plat, jusqu\'à l\'étirement des ischios.'],
+ ['backpack_ohp','Développé au-dessus de la tête au sac à dos','epaules','triceps','backpack','vpush',1,'c','epaule','Sac tenu à deux mains devant la poitrine, pousse à la verticale sans cambrer.'],
+ ['backpack_curl','Curl au sac à dos','biceps','','backpack','iso_bi',1,'i','','Sac tenu par la poignée ou les bretelles, coudes fixes, descente lente.'],
+ ['band_row','Rowing à l\'élastique','dos','hautdos biceps','bands+home','hpull',1,'b','','Élastique fixé à une poignée de porte fermée, tire les coudes vers l\'arrière.'],
+ ['band_pulldown','Tirage vertical à l\'élastique','dos','biceps','bands+home','vpull',1,'b','','Élastique coincé en haut d\'une porte fermée, à genoux, tire les coudes vers les hanches.'],
+ ['band_curl','Curl à l\'élastique','biceps','','bands+home','iso_bi',1,'b','','Pieds sur l\'élastique, coudes fixes, serre 1 s en haut.'],
+ ['band_pushdown','Extension triceps à l\'élastique','triceps','','bands+home','iso_tri',1,'b','','Élastique coincé en haut d\'une porte, coudes collés aux côtes, tends les bras.'],
+ ['band_lateral','Élévations latérales à l\'élastique','epaules','','bands+home','iso_ep',1,'b','','Pieds sur l\'élastique, monte les bras jusqu\'à l\'horizontale.'],
+ ['band_facepull','Face pull à l\'élastique','hautdos','epaules','bands+home','iso_rear',1,'b','','Élastique à hauteur des yeux, tire vers le front en écartant les mains.'],
+ ['band_goodmorning','Good morning à l\'élastique','ischios fessiers','lombaires','bands+home','hinge',1,'b','dos','Élastique sous les pieds et derrière la nuque, hanches en arrière, dos plat.'],
+ ['jumping_jack','Jumping jacks','cardio','mollets epaules','home','cond',1,'x','','Rythme soutenu et régulier, réception souple.'],
+ ['high_knees','Montées de genoux','cardio','quads','home','cond',1,'x','genou','Sur place, genoux à hauteur de hanches, bras actifs.']
 ];
 function mkEx([id,n,p,s,eq,pat,lvl,kind,inj,cue]){
   return {id,n,prim:p.split(' ').filter(Boolean),sec:s.split(' ').filter(Boolean),
@@ -525,6 +556,7 @@ function lastLog(exId){
 function usedRecently(exId,days){const lim=Date.now()-days*864e5;return S.history.some(s=>tms(s.date)>lim&&s.items.some(i=>i.exId===exId))}
 function increment(ex){
   const has=k=>ex.eq.some(g=>g.includes(k));
+  if(has('backpack')) return 1;
   if(has('barbell')) return ['squat','hinge'].includes(ex.pat)?5:2.5;
   if(has('dumbbells')||has('kettlebell')) return 2;
   if(has('cable')) return 2.5;
@@ -543,7 +575,9 @@ function scheme(ex,p,energy,isFirst){
   s=clamp(s,2,5);
   let r=[...b.r];
   if(ex.kind==='b'&&p.goal==='force'&&ex.pat==='core') r=[8,12];
-  return {kind:ex.kind==='b'?'b':'w',sets:s,r,rest:b.rest};
+  let rest=b.rest;
+  if(ex.kind==='b'&&ex.eq.some(g=>g.includes('home'))){ r=[10,20]; rest=Math.min(rest,75) }   // sans charge : on monte les reps, près de l'échec
+  return {kind:ex.kind==='b'?'b':'w',sets:s,r,rest};
 }
 function estMin(sc){ return sc.kind==='x'?(sc.rounds*(sc.work+sc.off))/60+1 : sc.sets*(0.8+sc.rest/60)+1.2; }
 function suggestion(ex,sc){
@@ -1313,7 +1347,7 @@ function viewGyms(){
       <input class="txt" id="gym-city" placeholder="Ville (facultatif)" maxlength="80">
       <div><div class="field-label">Partir de</div><select id="gym-tpl">
         <option value="full">Salle complète</option><option value="stc">Même matériel que STC Kunskapsfabriken</option>
-        <option value="home">Maison : haltères, banc, élastiques</option><option value="none">Rien (je coche moi-même)</option></select></div>
+        <option value="bw">Maison ou vacances, sans matériel</option><option value="home">Maison : haltères, banc, élastiques</option><option value="none">Rien (je coche moi-même)</option></select></div>
       <button class="btn" type="submit">Ajouter la salle</button>
     </form>
   </div>`;
@@ -1515,7 +1549,7 @@ document.addEventListener('submit',e=>{
   if(f.id==='addgym'){
     const name=$('#gym-name').value.trim(); if(!name) return;
     const tpl=$('#gym-tpl').value;
-    const eq=tpl==='full'?EQUIP.flatMap(c=>c.items.map(i=>i[0])):tpl==='stc'?[...STC_KF]:tpl==='home'?['dumbbells','bench','bands','kettlebell']:[];
+    const eq=tpl==='full'?EQUIP.flatMap(c=>c.items.map(i=>i[0])):tpl==='stc'?[...STC_KF]:tpl==='bw'?['home','backpack','table']:tpl==='home'?['dumbbells','bench','bands','kettlebell','home','backpack','table']:[];
     S.gyms.push({id:'g'+Date.now(),name,city:$('#gym-city').value.trim(),eq});touch();saveSync();render();toast('Salle ajoutée. Touche « Utiliser » pour l\'activer.');return}
   if(f.id==='addbw'){
     const kg=num($('#bw-in').value); if(!kg||kg<25||kg>300){toast('Entre un poids en kg, par exemple 72,5');return}
