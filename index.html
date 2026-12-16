@@ -419,8 +419,11 @@ const TEMPLATES = {
   push:{n:'Poussée',key:['pecs','epaules','triceps'],slots:[['hpush'],['vpush'],['hpush'],['iso_pecs'],['iso_ep'],['iso_tri'],['iso_tri'],['core']]},
   pull:{n:'Tirage',key:['dos','hautdos','biceps'],slots:[['vpull'],['hpull'],['vpull','hpull'],['iso_rear','iso_traps'],['iso_bi'],['iso_dos'],['iso_bi'],['core']]},
   legs:{n:'Jambes',key:['quads','ischios','fessiers','mollets'],slots:[['squat'],['hinge'],['squat','lunge'],['iso_quad'],['iso_isch'],['iso_fess'],['iso_mol'],['core']]},
-  cond:{n:'Cardio & gainage',key:['cardio','tronc'],slots:[['cond'],['core'],['carry'],['cond'],['core'],['cond'],['core']]}
+  cond:{n:'Cardio & gainage',key:['cardio','tronc'],slots:[['cond'],['core'],['carry'],['cond'],['core'],['cond'],['core']]},
+  cardio:{n:'Cardio',key:['cardio'],slots:[['cond'],['cond'],['cond'],['cond']]},
+  core:{n:'Gainage & abdos',key:['tronc'],slots:[['core'],['core'],['carry'],['core'],['core'],['core']]}
 };
+const LIGHT = ['cond','cardio','core'];   // séances sans charges lourdes
 const GOALS = {
   hyper:{n:'Prise de muscle',c:{s:4,r:[6,10],rest:120},i:{s:3,r:[10,15],rest:75},x:{rounds:6,work:30,off:60}},
   force:{n:'Force',c:{s:4,r:[3,6],rest:180},i:{s:3,r:[6,10],rest:90},x:{rounds:6,work:20,off:70}},
@@ -439,7 +442,7 @@ const MAIN_PAT = {pecs:'hpush',dos:'hpull',hautdos:'hpull',epaules:'vpush',trice
 const KEY = 'seance-du-jour.v2';
 function defaultState(){
   return {
-    profile:{name:'',goal:'hyper',level:2,freq:4,duration:60,injuries:[],priorities:[],excluded:[],favorites:[],isDefault:true,bar:20,sound:true,targetWeight:null},
+    profile:{name:'',goal:'hyper',level:2,freq:4,duration:60,injuries:[],priorities:[],excluded:[],favorites:[],isDefault:true,bar:20,sound:true,targetWeight:null,split:false},
     gyms:[{id:'stc-kf',name:'STC Kunskapsfabriken',city:'Jönköping',eq:[...STC_KF]}],
     activeGym:'stc-kf', history:[], plan:null, tab:'today',
     bodyweight:[], custom:[], deleted:[], synced:{}, stateAt:0, v1Dismissed:false
@@ -481,6 +484,8 @@ function weekStart(d=new Date()){const x=new Date(d);x.setHours(0,0,0,0);x.setDa
 function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
 const gym = ()=>S.gyms.find(g=>g.id===S.activeGym)||S.gyms[0];
 const tName = t=>TEMPLATES[t]?TEMPLATES[t].n:'Séance';
+// Les séances « Cardio » et « Gainage » sont enregistrées avec type 'cond' + sub, pour rester lisibles par l'app d'origine.
+const sType = s=>(s.sub&&TEMPLATES[s.sub])?s.sub:s.type;
 const exName = id=>EXBY[id]?EXBY[id].n:'Exercice supprimé';
 function toast(msg,ms=2600){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=msg;$('#toast-slot').replaceChildren(t);setTimeout(()=>t.remove(),ms)}
 const isTyping = ()=>{const a=document.activeElement;return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)};
@@ -515,16 +520,16 @@ function allowed(ex,g,p){
 function candidateTypes(p){
   const f=p.freq, cardioGoal=['seche','endu'].includes(p.goal);
   let t = f<=2?['full'] : f===3?['full','upper','lower'] : f===4?['upper','lower','full'] : ['push','pull','legs','upper','lower'];
-  if(cardioGoal||f>=4) t.push('cond');
+  if(cardioGoal||f>=4) t.push(...(p.split?['cardio','core']:['cond']));
   return t;
 }
 function daysSinceType(t){
-  const last=[...S.history].reverse().find(s=>s.type===t);
+  const last=[...S.history].reverse().find(s=>sType(s)===t);
   return last?(Date.now()-tms(last.date))/864e5:99;
 }
 function sessionsThisWeek(){const ws=weekStart().getTime();return S.history.filter(s=>tms(s.date)>=ws).length}
 function chooseType(p,rd){
-  const lastType=S.history.length?S.history[S.history.length-1].type:null;
+  const lastType=S.history.length?sType(S.history[S.history.length-1]):null;
   let best=null;
   for(const t of candidateTypes(p)){
     const T=TEMPLATES[t];
@@ -532,7 +537,8 @@ function chooseType(p,rd){
     let sc=r*2 + Math.min(daysSinceType(t),7)/7*0.6;
     if(T.key.some(m=>p.priorities.includes(m))) sc+=0.25;
     if(t===lastType) sc-=0.8;
-    if(t==='cond') sc += p.goal==='endu'?0.35 : p.goal==='seche'?0.2 : -0.45;
+    if(t==='cond'||t==='cardio') sc += p.goal==='endu'?0.35 : p.goal==='seche'?0.2 : -0.45;
+    if(t==='core') sc -= 0.45;
     if(t==='full'&&p.freq<=3) sc+=0.2;
     if(!best||sc>best.sc) best={t,sc,r};
   }
@@ -643,7 +649,7 @@ function buildPlan(opts={}){
     used+=m; picked.add(ex.id);
     items.push(makeItem(ex,sc,scored.map(x=>x.e.id)));
   });
-  if(type!=='cond'&&['seche','endu'].includes(p.goal)&&budget-used>=7){
+  if(!LIGHT.includes(type)&&['seche','endu'].includes(p.goal)&&budget-used>=7){
     const c=EX.filter(e=>e.pat==='cond'&&allowed(e,g,p));
     if(c.length){const ex=c[Math.floor(rand()*c.length)];const sc=scheme(ex,p,energy,false);sc.rounds=Math.min(sc.rounds,6);items.push({...makeItem(ex,sc,c.map(e=>e.id)),finisher:true});used+=estMin(sc)}
   }
@@ -686,7 +692,7 @@ function repeatSession(sid){
   const exs=s.items.map(it=>EXBY[it.exId]).filter(e=>e&&!e.gone);
   if(!exs.length){toast('Aucun exercice de cette séance n\'existe encore');return}
   const items=exs.map((ex,k)=>makeItem(ex,scheme(ex,p,'normal',k===0),EX.filter(e=>e.pat===ex.pat&&allowed(e,g,p)).map(e=>e.id)));
-  const type=TEMPLATES[s.type]?s.type:'full';
+  const st0=sType(s); const type=TEMPLATES[st0]?st0:'full';
   S.plan={date:todayKey(),regen:0,forceType:type,energy:'normal',duration:p.duration,type,items,
     reason:`Reprise de ta séance du ${fmtDate(s.date,{weekday:'long',day:'numeric',month:'long'})}. Les charges proposées partent de tes dernières performances.`,
     est:Math.round(items.reduce((a,it)=>a+estMin(it.scheme),0)+7),done:false,started:null,effort:0,note:''};
@@ -805,6 +811,7 @@ function cleanSession(s){
   const date=new Date(s.date).toISOString();
   const id=(typeof s.id==='string'&&ID_OK.test(s.id))?s.id:'s'+hashStr(date+JSON.stringify(items));
   const out={id,date,type:typeof s.type==='string'?s.type.slice(0,20):'full',gymId:typeof s.gymId==='string'?s.gymId.slice(0,60):'',minutes:Math.max(0,Math.round(num(s.minutes)||0)),items};
+  if(s.sub==='cardio'||s.sub==='core') out.sub=s.sub;
   if(typeof s.note==='string'&&s.note) out.note=s.note.slice(0,500);
   if(num(s.effort)) out.effort=clamp(Math.round(num(s.effort)),1,5);
   return out;
@@ -819,7 +826,7 @@ function cleanProfile(p){
   const arr=(a,ok)=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&(!ok||ok(x))):[];
   return {name:String(o.name||'').slice(0,60),goal:GOALS[o.goal]?o.goal:d.goal,level:LEVELS[o.level]?+o.level:d.level,freq:clamp(+o.freq||d.freq,2,6),
     duration:[30,45,60,75,90].includes(+o.duration)?+o.duration:d.duration,injuries:arr(o.injuries,x=>INJURIES[x]),priorities:arr(o.priorities,x=>MUSCLES[x]),
-    excluded:arr(o.excluded),favorites:arr(o.favorites),isDefault:!!o.isDefault,bar:[15,20].includes(+o.bar)?+o.bar:20,sound:o.sound!==false,targetWeight:okTW(o.targetWeight)};
+    excluded:arr(o.excluded),favorites:arr(o.favorites),isDefault:!!o.isDefault,bar:[15,20].includes(+o.bar)?+o.bar:20,sound:o.sound!==false,targetWeight:okTW(o.targetWeight),split:!!o.split};
 }
 function importBackup(txt,mode,withSettings){
   let o; try{ o=JSON.parse(String(txt).trim()) }catch(e){ return {err:'Ce texte n\'est pas une sauvegarde complète. Copie-la de nouveau depuis la v1 (Profil, « Copier ma sauvegarde ») et colle-la en entier.'} }
@@ -1049,7 +1056,9 @@ function viewToday(){
   const doneSets=P.items.reduce((a,it)=>a+it.sets.filter(s=>s.done).length,0);
   const totalSets=P.items.reduce((a,it)=>a+it.sets.length,0);
   const warmEq=['bike','rower','crosstrainer','treadmill','skierg'].find(k=>g.eq.includes(k));
-  const warmTxt=(TEMPLATES[P.type].key.some(m=>['quads','ischios','fessiers'].includes(m)))
+  const warmTxt=LIGHT.includes(P.type)
+    ?'Rotations de hanches et d\'épaules, 10 squats au poids du corps, puis démarre le premier bloc en douceur.'
+    :(TEMPLATES[P.type].key.some(m=>['quads','ischios','fessiers'].includes(m)))
     ?'Balancements de jambes, 10 squats au poids du corps, 10 ponts fessiers, puis la montée en charge du premier exercice.'
     :'Rotations d\'épaules, 15 tirages élastique ou poulie légère, 10 pompes faciles, puis la montée en charge du premier exercice.';
   return `
@@ -1170,11 +1179,11 @@ function viewDone(){
   const st=s?sessionStats(s):{vol:0,sets:0};
   const prs=s?prsFor(s):[];
   let cmp='';
-  if(s){ const prev=[...S.history].filter(x=>x.type===s.type&&tms(x.date)<tms(s.date)).pop();
-    if(prev){ const pv=sessionStats(prev).vol; if(pv>0&&st.vol>0){ const d=Math.round((st.vol-pv)/pv*100); cmp=`${d>=0?'+':''}${d} % de volume par rapport à ta dernière séance ${tName(s.type).toLowerCase()} (${fmtDate(prev.date)}).` } } }
-  return `<header class="hero"><div class="eyebrow">Aujourd'hui${s?' · '+esc(tName(s.type)):''}</div><h1 class="title">Séance faite</h1>
+  if(s){ const prev=[...S.history].filter(x=>sType(x)===sType(s)&&tms(x.date)<tms(s.date)).pop();
+    if(prev){ const pv=sessionStats(prev).vol; if(pv>0&&st.vol>0){ const d=Math.round((st.vol-pv)/pv*100); cmp=`${d>=0?'+':''}${d} % de volume par rapport à ta dernière séance ${tName(sType(s)).toLowerCase()} (${fmtDate(prev.date)}).` } } }
+  return `<header class="hero"><div class="eyebrow">Aujourd'hui${s?' · '+esc(tName(sType(s))):''}</div><h1 class="title">Séance faite</h1>
   <div class="hero-bar" role="presentation"><i style="width:100%"></i></div></header>
-  <p class="reason">${s?esc(tName(s.type))+' enregistrée. La récupération et les charges de ta prochaine séance en tiennent compte.':''}</p>
+  <p class="reason">${s?esc(tName(sType(s)))+' enregistrée. La récupération et les charges de ta prochaine séance en tiennent compte.':''}</p>
   <div class="donecard"><div class="stats">
     <div class="stat"><b>${st.sets}</b><span>séries</span></div>
     <div class="stat"><b>${st.vol.toLocaleString('fr-FR')}</b><span>kg soulevés</span></div>
@@ -1268,7 +1277,7 @@ function viewProgress(){
 function viewSess(s){
   const st=sessionStats(s); const gname=(S.gyms.find(g=>g.id===s.gymId)||{}).name||''; const edit=U.editSess===s.id;
   return `<div class="sess">
-    <div class="sess-top"><b>${esc(tName(s.type))}</b><span class="small muted">${esc(fmtDate(s.date,{weekday:'short',day:'numeric',month:'short'}))}</span></div>
+    <div class="sess-top"><b>${esc(tName(sType(s)))}</b><span class="small muted">${esc(fmtDate(s.date,{weekday:'short',day:'numeric',month:'short'}))}</span></div>
     <div class="small muted num">${st.sets} séries · ${st.vol.toLocaleString('fr-FR')} kg · ${s.minutes} min${gname?' · '+esc(gname):''}${s.effort&&EFFORT[s.effort]?' · '+EFFORT[s.effort].toLowerCase():''}</div>
     ${s.note?`<div class="small">« ${esc(s.note)} »</div>`:''}
     <details class="cue" id="d-sess-${esc(s.id)}" ${edit?'open':''}><summary>Détail</summary>
@@ -1362,6 +1371,8 @@ function viewProfile(){
     <div><div class="field-label">Niveau</div><div class="seg">${Object.entries(LEVELS).map(([k,l])=>`<button data-plevel="${k}" aria-pressed="${p.level==k}">${l}</button>`).join('')}</div></div>
     <div><div class="field-label">Séances par semaine</div><div class="seg">${[2,3,4,5,6].map(n=>`<button data-pfreq="${n}" aria-pressed="${p.freq===n}">${n}</button>`).join('')}</div>
       <p class="small muted" style="margin:6px 0 0">${p.freq<=2?'Full body à chaque séance.':p.freq===3?'Alternance full body, haut et bas du corps.':p.freq===4?'Haut / bas du corps, avec full body et cardio si besoin.':'Poussée / tirage / jambes et haut / bas.'} L'ordre s'adapte à ta récupération.</p></div>
+    <div><div class="field-label">Cardio et gainage</div><div class="seg"><button data-psplit="0" aria-pressed="${!p.split}">Même séance</button><button data-psplit="1" aria-pressed="${!!p.split}">Séances séparées</button></div>
+      <p class="small muted" style="margin:6px 0 0">${p.split?'Le jour léger, l\'app propose soit « Cardio », soit « Gainage & abdos », selon ce qui est le mieux récupéré. Tu peux aussi choisir l\'un ou l\'autre quand tu veux dans « Ajuster la séance ».':'Le jour léger, l\'app propose une séance qui mélange intervalles de cardio et gainage.'}</p></div>
     <div><div class="field-label">Durée habituelle</div><div class="seg">${[30,45,60,75,90].map(m=>`<button data-pdur="${m}" aria-pressed="${p.duration===m}">${m}</button>`).join('')}</div></div>
   </div>
   <div class="card form-grid">
@@ -1434,7 +1445,8 @@ function finishSession(){
   if(!items.length) return;
   const start=P.started||Date.now();
   const minutes=P.started?clamp(Math.round((Date.now()-P.started)/60000)+7,1,300):P.est;
-  const sess={id:'s'+Date.now(),date:new Date(P.date===todayKey()?Date.now():start).toISOString(),type:P.type,gymId:S.activeGym,minutes,items};
+  const sess={id:'s'+Date.now(),date:new Date(P.date===todayKey()?Date.now():start).toISOString(),type:(P.type==='cardio'||P.type==='core')?'cond':P.type,gymId:S.activeGym,minutes,items};
+  if(P.type==='cardio'||P.type==='core') sess.sub=P.type;
   if(P.note&&P.note.trim()) sess.note=P.note.trim().slice(0,500);
   if(P.effort) sess.effort=+P.effort;
   S.history.push(sess); S.history.sort(byDate);
@@ -1478,6 +1490,7 @@ document.addEventListener('click',e=>{
   if(d.plevel){S.profile.level=+d.plevel;settingsChanged();return}
   if(d.pfreq){S.profile.freq=+d.pfreq;settingsChanged();return}
   if(d.pdur){S.profile.duration=+d.pdur;settingsChanged();return}
+  if(d.psplit){S.profile.split=d.psplit==='1';settingsChanged();return}
   if(d.pbar){S.profile.bar=+d.pbar;touch();saveSync();render();return}
   if(d.psound){S.profile.sound=d.psound==='1';touch();saveSync();render();if(S.profile.sound){armAudio();beep(1)}return}
   if(d.inj){const a=S.profile.injuries;const i=a.indexOf(d.inj);i<0?a.push(d.inj):a.splice(i,1);settingsChanged();return}

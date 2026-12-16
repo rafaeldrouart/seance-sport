@@ -1,5 +1,5 @@
 // Cache hors ligne de Séance du jour. Change CACHE à chaque mise à jour des fichiers.
-const CACHE = 'seance-du-jour-3';
+const CACHE = 'seance-du-jour-4';
 const ASSETS = [
  "./",
  "index.html",
